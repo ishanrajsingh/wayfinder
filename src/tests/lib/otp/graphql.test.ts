@@ -35,3 +35,29 @@ describe('buildGraphQLQueryBody modes', () => {
 		}
 	);
 });
+
+describe('buildGraphQLQueryBody transfer cost', () => {
+	function variablesFor(transferPenalty?: string) {
+		const { variables } = buildGraphQLQueryBody({
+			fromPlace: '47.6062,-122.3321',
+			toPlace: '47.6205,-122.3493',
+			date: '12-12-2026',
+			time: '9:00 AM',
+			timeZone: 'America/Los_Angeles',
+			mode: 'TRANSIT,WALK',
+			transferPenalty
+		}) as unknown as { variables: { transferCost?: number } };
+		return variables;
+	}
+
+	test('passes the transfer penalty to OTP as a cost per transfer', () => {
+		expect(variablesFor('600').transferCost).toBe(600);
+	});
+
+	test.each(['0', '', 'abc', '-5', undefined])(
+		'leaves the cost to the OTP server for a penalty of %s',
+		(transferPenalty) => {
+			expect(variablesFor(transferPenalty)).not.toHaveProperty('transferCost');
+		}
+	);
+});

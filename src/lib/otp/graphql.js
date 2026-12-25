@@ -8,14 +8,18 @@ query planTrip(
   $destination: PlanLabeledLocationInput!,
   $dateTime: PlanDateTimeInput!,
   $modes: PlanModesInput,
-  $wheelchair: Boolean
+  $wheelchair: Boolean,
+  $transferCost: Cost
 ) {
   planConnection(
     origin: $origin,
     destination: $destination,
     dateTime: $dateTime,
     modes: $modes,
-    preferences: { accessibility: { wheelchair: { enabled: $wheelchair } } }
+    preferences: {
+      accessibility: { wheelchair: { enabled: $wheelchair } }
+      transit: { transfer: { cost: $transferCost } }
+    }
   ) {
     edges {
       node {
@@ -161,9 +165,9 @@ function convertModesToGraphQL(modeString) {
  * Build GraphQL variables from the collected query parameters.
  *
  * @param {Object} params - Parameter object. Uses: fromPlace, toPlace, date,
- *   time, timeZone, mode, arriveBy, wheelchair (all strings). Remaining
- *   REST-specific params (maxWalkDistance, showIntermediateStops,
- *   transferPenalty) are not mapped to the GraphQL schema and are ignored here.
+ *   time, timeZone, mode, arriveBy, wheelchair, transferPenalty (all strings).
+ *   Remaining REST-specific params (maxWalkDistance, showIntermediateStops)
+ *   are not mapped to the GraphQL schema and are ignored here.
  * @returns {Object} GraphQL variables matching the planTrip query signature
  * @throws {HttpError} 400 if coordinates or date/time format is invalid
  */
@@ -199,7 +203,7 @@ function buildGraphQLVariables(params) {
 		dateTime.earliestDeparture = isoDateTime;
 	}
 
-	return {
+	const variables = {
 		origin: {
 			location: { coordinate: { latitude: fromLat, longitude: fromLon } }
 		},
@@ -210,6 +214,14 @@ function buildGraphQLVariables(params) {
 		modes: convertModesToGraphQL(params.mode),
 		wheelchair: params.wheelchair === 'true'
 	};
+
+	// Left out when there is no penalty, so OTP keeps the cost its operator configured
+	const transferPenalty = Number(params.transferPenalty);
+	if (Number.isInteger(transferPenalty) && transferPenalty > 0) {
+		variables.transferCost = transferPenalty;
+	}
+
+	return variables;
 }
 
 export function buildGraphQLQueryBody(params) {
